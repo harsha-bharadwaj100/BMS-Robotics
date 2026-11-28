@@ -40,6 +40,11 @@ class OP3Controller:
 
         roll, pitch, yaw = self.info.get_torso_rpy(data)
         wx, wy, _wz = self.info.get_torso_angvel(data)
+        _vx_body, vy_body = self.info.get_torso_body_vel(data)
+
+        # Deadbanded sideways tilt & roll speed (stays 0 during normal L2 walking)
+        roll_ex = max(0.0, abs(roll) - self.cfg.roll_deadband) * np.sign(roll)
+        wx_ex = max(0.0, abs(wx) - self.cfg.wx_deadband) * np.sign(wx)
 
         vx = float(cmd.get("vx", 0.0))
         vy = float(cmd.get("vy", 0.0))
@@ -48,22 +53,41 @@ class OP3Controller:
 
         # --- 1. Choose mode: Walking (L2/L3/L4) vs Stand/Lift (L1) ---
         g = (
-            self.gait.step(dt, vx, vy, yaw_rate, yaw)
+            self.gait.step(dt, vx, vy, yaw_rate, yaw, roll=roll, vy_body=vy_body)
             if lift_cmd is None
             else {"active": False}
         )
         walking = g["active"]
 
         if walking:
-            lx = self.cfg.foot_x_offset + self.cfg.walk_x_bias + g["l_dx"]
+            lx = (
+                self.cfg.foot_x_offset
+                + g["x_bias_scale"] * self.cfg.walk_x_bias
+                + g["l_dx"]
+            )
             ly = -g["sway_y"] + g["l_dy"]
             lz = -self.cfg.stand_height + g["l_dz"]
             lyaw = g["l_yaw"]
 
-            rx = self.cfg.foot_x_offset + self.cfg.walk_x_bias + g["r_dx"]
+            rx = (
+                self.cfg.foot_x_offset
+                + g["x_bias_scale"] * self.cfg.walk_x_bias
+                + g["r_dx"]
+            )
             ry = -g["sway_y"] + g["r_dy"]
             rz = -self.cfg.stand_height + g["r_dz"]
             ryaw = g["r_yaw"]
+
+            # Sideways push-catch: widens only the outward foot when roll/wx exceeds deadband
+            catch_dy = float(
+                np.clip(
+                    -self.cfg.kp_step_roll * roll_ex - self.cfg.kd_step_roll * wx_ex,
+                    -0.04,
+                    0.04,
+                )
+            )
+            ly += max(0.0, catch_dy)  # Left foot widens left (+Y) if tipping left
+            ry += min(0.0, catch_dy)  # Right foot widens right (-Y) if tipping right
 
             cur_lift_l = g["l_dz"]
             cur_lift_r = g["r_dz"]
@@ -130,16 +154,25 @@ class OP3Controller:
         )
         u_hip = self.cfg.kp_hip_pitch * pitch + self.cfg.kd_hip_pitch * wy
 
+        # Extra sideways push-recovery (gated by both deadbands)
+        u_roll += (
+            self.cfg.kp_ank_push_roll * roll_ex + self.cfg.kd_ank_push_roll * wx_ex
+        )
+        u_hip_roll = self.cfg.kp_hip_roll * roll_ex + self.cfg.kd_hip_roll * wx_ex
+        u_arm_roll = self.cfg.kp_arm_roll * roll_ex + self.cfg.kd_arm_roll * wx_ex
+
         if cur_lift_l < 0.005:
             targets["l_ank_pitch"] -= DEFAULT_LEG_SIGNS["l"]["ank_pitch"] * u_pitch
             targets["l_ank_roll"] += DEFAULT_LEG_SIGNS["l"]["ank_roll"] * u_roll
             targets["l_hip_pitch"] -= DEFAULT_LEG_SIGNS["l"]["hip_pitch"] * u_hip
+            targets["l_hip_roll"] -= u_hip_roll
         if cur_lift_r < 0.005:
             targets["r_ank_pitch"] -= DEFAULT_LEG_SIGNS["r"]["ank_pitch"] * u_pitch
             targets["r_ank_roll"] += DEFAULT_LEG_SIGNS["r"]["ank_roll"] * u_roll
             targets["r_hip_pitch"] -= DEFAULT_LEG_SIGNS["r"]["hip_pitch"] * u_hip
+            targets["r_hip_roll"] -= u_hip_roll
 
-        # Arms: pitch counter-balance + opposite leg-swing cancellation
+        # Arms: pitch push balance + leg counter-swing + sideways push reaction
         arm_pitch_delta = self.cfg.kp_arm_pitch * pitch + self.cfg.kd_arm_pitch * wy
         targets["l_sho_pitch"] = ARM_SIGNS["l"]["sho_pitch"] * (
             self.cfg.nominal_sho_pitch - arm_pitch_delta + arm_swing
@@ -147,10 +180,15 @@ class OP3Controller:
         targets["r_sho_pitch"] = ARM_SIGNS["r"]["sho_pitch"] * (
             self.cfg.nominal_sho_pitch - arm_pitch_delta - arm_swing
         )
+        # Both sho_roll joints share axis [-1, 0, 0]
+        targets["l_sho_roll"] = (
+            ARM_SIGNS["l"]["sho_roll"] * self.cfg.nominal_sho_roll - u_arm_roll
+        )
+        targets["r_sho_roll"] = (
+            ARM_SIGNS["r"]["sho_roll"] * self.cfg.nominal_sho_roll - u_arm_roll
+        )
         for side in ("l", "r"):
-            s = ARM_SIGNS[side]
-            targets[f"{side}_sho_roll"] = s["sho_roll"] * self.cfg.nominal_sho_roll
-            targets[f"{side}_el"] = s["el"] * self.cfg.nominal_elbow
+            targets[f"{side}_el"] = ARM_SIGNS[side]["el"] * self.cfg.nominal_elbow
 
         targets["head_pan"] = 0.0
         targets["head_tilt"] = 0.0

@@ -11,9 +11,7 @@ class ControlConfig:
     foot_x_offset: float = -0.016  # Shifts body weight slightly forward off the heels
 
     # Level 1: Single-foot lift
-    shift_y: float = (
-        0.056  # Shifts CoM directly over stance foot  # Shift body weight over stance foot before lifting
-    )
+    shift_y: float = 0.056  # Shifts CoM directly over stance foot
     lift_height: float = 0.045  # Target 4.5 cm (clears 3 cm requirement safely)
     shift_time: float = 0.60  # Smooth weight transfer duration (s)
     lift_time: float = 0.40  # Smooth foot raise/lower duration (s)
@@ -39,16 +37,33 @@ class ControlConfig:
 
     # Level 2: Walking gait parameters
     step_time: float = 0.42  # Duration of one step (s) -> ~2.4 steps/s
-    double_support: float = 0.32  # Fraction of each step where both feet touch ground
-    walk_sway_y: float = 0.036  # Sideways weight-shift amplitude during walking (m)
+    double_support: float = 0.25  # Fraction of each step where both feet touch ground
+    walk_sway_y: float = 0.032  # Sideways weight-shift amplitude during walking (m)
     walk_step_height: float = (
-        0.026  # Foot lift height during swing (m) -> clears floor cleanly
+        0.035  # Foot lift height during swing (m) -> clears floor cleanly
     )
     walk_x_bias: float = -0.008  # Extra forward lean bias while walking (m)
-    walk_stride_gain: float = 1.28  # Scales stride to compensate for tiny ground slip
+    walk_stride_gain: float = 1.20  # Scales stride to compensate for tiny ground slip
     walk_arm_swing: float = 0.35  # Opposite arm swing amplitude (rad)
     kp_yaw: float = 0.45  # Heading correction gain (keeps drift < 0.3 m)
     max_yaw_step: float = 0.12  # Max turn angle per step (rad)
     walk_roll_scale: float = (
-        0.45  # Softens ankle roll PD during walking so it doesn't fight sway
+        0.80  # Keeps stance ankle roll firm enough to limit sway tilt
     )
+
+    # Level 3: Turning, sideways push stabilization, and fast walking
+    fast_step_time: float = 0.39  # Step duration at vx = 0.25 m/s (~12.6 s for 3 m)
+    max_half_stride_x: float = 0.052  # Fast-walk half-stride cap inside leg reach limit
+    turn_yaw_gain: float = 1.10  # Scales in-place turn step angle
+
+    # Sideways push recovery (deadbands keep L2 completely clean)
+    roll_deadband: float = 0.09  # ~5.2 deg: ignores normal walking sway
+    wx_deadband: float = 0.75  # rad/s: ignores normal sway speed
+    kp_ank_push_roll: float = 0.60  # Extra ankle stiffness during a real push
+    kd_ank_push_roll: float = 0.12
+    kp_hip_roll: float = 0.50
+    kd_hip_roll: float = 0.10
+    kp_arm_roll: float = 1.80
+    kd_arm_roll: float = 0.35
+    kp_step_roll: float = 0.14  # Widens outward foot to catch a sideways push
+    kd_step_roll: float = 0.03

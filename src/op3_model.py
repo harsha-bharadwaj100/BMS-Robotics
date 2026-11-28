@@ -24,8 +24,8 @@ DEFAULT_LEG_SIGNS = {
 }
 
 ARM_SIGNS = {
-    "l": {"sho_pitch": -1, "sho_roll": 1, "el": 1},
-    "r": {"sho_pitch": 1, "sho_roll": -1, "el": -1},
+    "l": {"sho_pitch": -1, "sho_roll": -1, "el": 1},
+    "r": {"sho_pitch": 1, "sho_roll": 1, "el": -1},
 }
 
 
@@ -84,6 +84,13 @@ class OP3ModelInfo:
     def get_torso_angvel(self, data: mujoco.MjData) -> np.ndarray:
         """Returns body-frame angular velocity [wx, wy, wz] of the root/torso."""
         return data.qvel[3:6].copy()
+
+    def get_torso_body_vel(self, data: mujoco.MjData) -> tuple[float, float]:
+        """Returns torso horizontal velocity (vx, vy) in the robot's forward/left frame."""
+        _r, _p, yaw = self.get_torso_rpy(data)
+        vx_w, vy_w = float(data.qvel[0]), float(data.qvel[1])
+        c, s = math.cos(yaw), math.sin(yaw)
+        return c * vx_w + s * vy_w, -s * vx_w + c * vy_w
 
     def get_torso_height(self, data: mujoco.MjData) -> float:
         return float(data.xpos[self.body_torso][2])
