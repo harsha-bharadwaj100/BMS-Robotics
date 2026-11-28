@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 1 Engineering Brief — OP3 Humanoid Locomotion</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --ink: #111827;
+    --muted: #4b5563;
+    --border: #e5e7eb;
+    --accent: #1d4ed8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14.5px/1.6 var(--sans);
+  }
+  .page {
+    max-width: 960px;
+    margin: 28px auto;
+    padding: 36px 40px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 14px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-size: 24px;
+    margin: 4px 0 0;
+    letter-spacing: -0.02em;
+  }
+  .meta {
+    text-align: right;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  h2 {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+    margin: 26px 0 12px;
+  }
+  p { margin: 0 0 10px; }
+  .specs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .spec-box {
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    border-radius: 4px;
+    background: #f9fafb;
+  }
+  .spec-box .label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .spec-box .val {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin: 10px 0;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: #f9fafb;
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: #f3f4f6;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  .pipeline {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    background: #f9fafb;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  ul {
+    margin: 6px 0;
+    padding-left: 18px;
+  }
+  li { margin: 4px 0; }
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+    border-left: 3px solid var(--accent);
+    padding: 6px 12px;
+    background: #f8fafc;
+    margin-top: 10px;
+  }
+  @media (max-width: 720px) {
+    .page { padding: 20px; margin: 0; border: 0; }
+    .specs, .two-col { grid-template-columns: 1fr; }
+    .meta { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { border: 0; margin: 0; padding: 0; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div>
+    <div class="kicker">Neurotech &amp; Robotics Hackathon 2026 · Track 2 (Theme 1: Humanoid)</div>
+    <h1>Robotis OP3 Walking &amp; Push-Recovery Controller</h1>
+  </div>
+  <div class="meta">
+    Phase 1 Design Brief<br>
+    Team: [Team Name] · [Team No.]
+  </div>
+</header>
+
+<h2>1. Problem Definition &amp; Robotics Need</h2>
+<p>
+  We are building a closed-loop Python controller from scratch for the <strong>Robotis OP3</strong> humanoid in MuJoCo.
+  The robot must stand, resist external torso impulses, lift each foot cleanly on command, walk without sliding or hopping,
+  steer through a commanded course, and adapt to rough terrain or slopes—using strictly its 20 position-controlled joint actuators.
+</p>
+<p>
+  <strong>Why closed-loop bipedal control is required:</strong> A humanoid is an underactuated, floating-base inverted pendulum whose support polygon shrinks to a single small foot during every step.
+  At OP3's standing torso height (<code>z_c ≈ 0.28 m</code>), its Linear Inverted Pendulum natural frequency is
+  <code>ω = √(g / z_c) ≈ 5.92 rad/s</code>. A <code>Δv = 0.4 m/s</code> push shifts the Instantaneous Capture Point (ICP) by
+  <code>Δv / ω ≈ 6.8 cm</code>—exceeding the short rear heel margin—and a <code>0.7 m/s</code> push shifts it by <code>11.8 cm</code>,
+  making open-loop trajectories physically guaranteed to fall.
+</p>
+
+<div class="specs">
+  <div class="spec-box"><div class="label">Robot Model</div><div class="val">OP3 · 3.15 kg · 20 DOF</div></div>
+  <div class="spec-box"><div class="label">Control Loop</div><div class="val">500 Hz (dt = 2 ms)</div></div>
+  <div class="spec-box"><div class="label">Fall Threshold</div><div class="val">z &lt; 0.196 m (70%)</div></div>
+  <div class="spec-box"><div class="label">Pass Rule</div><div class="val">3/3 runs · Judge seed</div></div>
+</div>
+
+<h2>2. Specification &amp; Level Breakdown</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width:14%">Level</th>
+      <th style="width:46%">Official Pass Criteria</th>
+      <th style="width:40%">Core Control Challenge</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>L1 · Balance</strong></td>
+      <td>36 s test: survive fwd (~4 s) &amp; bwd (~8 s) pushes (<code>Δv = 0.4 m/s</code>), then hold L foot ≥ 3 cm for 5 s, then R foot for 5 s.</td>
+      <td>Short heel margin on backward push requires ankle + hip/arm counter-torque; foot lift requires smooth CoM shift over stance foot first.</td>
+    </tr>
+    <tr>
+      <td><strong>L2 · Walk</strong></td>
+      <td>At <code>0.10 m/s</code>: walk 3 m in ≤ 40 s, lateral drift ≤ 0.3 m, ≥ 5 steps/foot (no sliding/hopping), then stop &amp; stand 5 s.</td>
+      <td>Clear swing height (~2.5–3 cm) to avoid sliding, closed-loop yaw correction for drift, and controlled deceleration into double support.</td>
+    </tr>
+    <tr>
+      <td><strong>L3 · Steer &amp; Resist</strong></td>
+      <td>(a) 2 m → 90° L spot-turn → 1 m → stop (≤ 0.3 m error, 90 s); (b) 3 m with <code>0.2 m/s</code> side pushes every 4 s; (c) <code>0.25 m/s</code> cmd, 3 m in ≤ 20 s.</td>
+      <td>Accurate yaw tracking on turns, Capture Point lateral foot placement against side pushes, and higher step cadence without actuator lag.</td>
+    </tr>
+    <tr>
+      <td><strong>L4 · Stretch</strong><br><span style="color:#6b7280;font-size:12px">(any 2 of 3)</span></td>
+      <td>(a) 3 m rough ground (1.5 cm bumps, 60 s); (b) 2 m up 5° slope (60 s); (c) standing <code>Δv = 0.7 m/s</code> fwd/bwd pushes (steps allowed).</td>
+      <td>Higher foot clearance (~4 cm) + gravity-aligned torso &amp; ankle pitch compliance for (a)/(b); ICP-triggered recovery stepping for (c).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>3. Chosen Control Approach &amp; Trade-Offs</h2>
+<p>
+  <strong>Selected Strategy:</strong> <em>Model-Based Control</em> — Analytical 6-DOF Leg Inverse Kinematics + LIPM / Capture Point Foot Placement + IMU-Driven Whole-Body Feedback (ankles, torso pitch, and counter-swinging arms).
+</p>
+<div class="two-col">
+  <div>
+    <strong>Why this fits a 24-hour multi-level sprint:</strong>
+    <ul>
+      <li><strong>Deterministic &amp; fast:</strong> Pure NumPy analytical IK runs in &lt;0.1 ms (well inside the 2 ms step budget) with zero solver failure.</li>
+      <li><strong>Exact task compliance:</strong> L1 5-second foot lifts, L2 non-sliding clearance, and L3a 90° spot-turns map directly to explicit state-machine targets.</li>
+      <li><strong>Instant debugging &amp; Phase 4 readiness:</strong> Every physical gain (crouch height, swing height, ICP gain) is modular and interpretable for live change requests.</li>
+    </ul>
+  </div>
+  <div>
+    <strong>Why we rejected alternatives:</strong>
+    <ul>
+      <li><strong>Pure RL from scratch:</strong> Pretrained policies and locomotion repos are prohibited; reward-shaping one policy for static 5 s foot holds, anti-sliding, and 90° spot-turns within 24 h carries high convergence risk.</li>
+      <li><strong>Open-loop CPG alone:</strong> Cannot adapt lateral foot placement to randomized 0.2 m/s side pushes (L3b) or trigger recovery steps for 0.7 m/s pushes (L4c).</li>
+    </ul>
+  </div>
+</div>
+
+<h2>4. Proposed 500 Hz Control Architecture</h2>
+<div class="pipeline">Commands (vx, vy, yaw_rate, lift_foot) + MuJoCo State (q, qdot, torso IMU/pose)
+       │
+       ▼
+[1. State Estimator]      ─► Torso roll/pitch/yaw, angular rates, CoM velocity, ICP estimate
+       │
+       ▼
+[2. Gait State Machine]   ─► STAND | SHIFT_L/R | LIFT_L/R | WALK | TURN | RECOVER_STEP | SAFE_STOP
+       │
+       ▼
+[3. Footstep &amp; CoM Plan]  ─► Lateral CoM sway + Raibert/Capture-Point foot target:
+       │                     p_foot = p_nom(v_cmd) + K_cp * (v_com - v_cmd)
+       ▼
+[4. Trajectory Generator] ─► Smooth cycloid swing-foot arc (zero-impact touchdown) + weight transfer
+       │
+       ▼
+[5. Analytical 6-DOF IK]  ─► Pelvis-to-foot poses ─► 12 leg joint angles (clamped to joint limits)
+       │
+       ▼
+[6. Whole-Body Stabilizer]─► Ankle pitch/roll PD + hip/arm momentum reaction + yaw drift correction
+       │                     + joint velocity rate-limiting (hardware safety)
+       ▼
+20 Position Actuator Targets (q_des)  ──►  MuJoCo step() every 2 ms</div>
+
+<h2>5. Team Task Split &amp; Checkpoint Roadmap</h2>
+<div class="two-col">
+  <div>
+    <strong>Team Responsibilities (Shared Code Review):</strong>
+    <ul>
+      <li><strong>[Member 1]:</strong> Kit interface inspection, OP3 XML geometry/joint signs, 6-DOF analytical leg IK &amp; FK verification.</li>
+      <li><strong>[Member 2]:</strong> Gait FSM, cycloid foot trajectories, CoM lateral sway, Capture Point foot placement.</li>
+      <li><strong>[Member 3]:</strong> IMU state estimation, ankle/hip/arm push stabilization, yaw heading loop, safety rate-limiters.</li>
+      <li><strong>[Member 4]:</strong> Multi-seed test harness, telemetry plots (height, foot Z, drift), tuning logs, videos &amp; 4-page report.</li>
+    </ul>
+  </div>
+  <div>
+    <strong>Milestone Schedule (Aligned to Rubric):</strong>
+    <ul>
+      <li><strong>By Sat 14:30 (Phase 2):</strong> Analytical IK verified + <strong>Level 1 passing</strong> across ≥10 random seeds.</li>
+      <li><strong>By Sat 17:00 (Phase 3):</strong> Cyclic walking + yaw control + clean stop → <strong>Level 2 passing</strong> + telemetry plots.</li>
+      <li><strong>Sat 17:00 – Sun 06:00:</strong> L3 (turn, side-push ICP, 0.25 m/s) + L4 (rough ground &amp; 5° slope, plus 0.7 m/s stepping).</li>
+      <li><strong>Sun 06:30 – 0Three things right away: your `uv` setup, what to fix in your teammate's HTML so it doesn't look AI-generated in front of a judge, and the cleaned-up HTML + context brief.
+
+---
+
+### 1. Fast `uv` Setup (Takes ~20 Seconds)
+
+Run this in your project folder (assuming Python 3.11+; if using 3.9–3.10, swap `4.0.1` for `3.3.7`)[cite: 1]:
+
+```bash
+uv init op3-controller
+cd op3-controller
+uv venv --python 3.12
+uv add mujoco==4.0.1 numpy scipy matplotlib

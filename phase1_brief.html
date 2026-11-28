@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 1 Plan — Robotis OP3 Walking Controller</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --ink: #111827;
+    --muted: #4b5563;
+    --border: #e5e7eb;
+    --accent: #1d4ed8;
+    --accent-bg: #eff6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  .page { max-width: 960px; margin: 0 auto; padding: 26px 20px 44px; }
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+  h1 { font-size: 23px; margin: 4px 0 2px; letter-spacing: -0.02em; }
+  .meta { font-size: 13px; color: var(--muted); }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-size: 14.5px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin: 0 0 12px;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  p { margin: 0 0 10px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .stat .val { font-size: 15.5px; font-weight: 700; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .step {
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 11px;
+    background: var(--bg);
+    font-size: 13px;
+  }
+  .step b { display: block; font-size: 13.5px; margin-bottom: 4px; color: var(--ink); }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  li { margin: 5px 0; }
+  .note {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--accent);
+    padding: 10px 12px;
+    font-size: 13.5px;
+    margin-top: 12px;
+    border-radius: 0 6px 6px 0;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+  @media (max-width: 760px) {
+    .grid-2, .grid-4, .steps { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { padding: 0; max-width: none; }
+    section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div>
+      <div class="kicker">Neurotech &amp; Robotics Hackathon 2026 · Track 2 (Humanoid)</div>
+      <h1>Robotis OP3 Walking &amp; Balance Controller</h1>
+      <div class="meta">Phase 1: Problem Understanding, Approach &amp; Team Plan</div>
+    </div>
+    <div class="meta" style="text-align:right">
+      <b>Team:</b> [Team Name / No.]<br>
+      <b>Simulator:</b> MuJoCo (Python)
+    </div>
+  </header>
+
+  <section>
+    <h2>1. The Problem &amp; Why Simple Playback Fails</h2>
+    <p>
+      We are writing a Python controller from scratch to make the <b>Robotis OP3</b> humanoid stand, survive pushes, lift each foot on command, walk cleanly, turn, and handle uneven ground in MuJoCo—using <b>only its 20 joint motors</b>.
+    </p>
+    <div class="grid-4">
+      <div class="stat"><div class="label">Robot</div><div class="val">OP3 · 3.15 kg · 20 Joints</div></div>
+      <div class="stat"><div class="label">Update Rate</div><div class="val">Every 2 ms (500 Hz)</div></div>
+      <div class="stat"><div class="label">Fall Limit</div><div class="val">Height &lt; 0.196 m</div></div>
+      <div class="stat"><div class="label">Pass Rule</div><div class="val">3/3 runs · Judge seed</div></div>
+    </div>
+    <div class="note">
+      <b>Why this needs real-time feedback:</b> A two-legged robot balances on small feet, and during every step all its weight sits on just one foot. Because pushes happen at random times, the ground can be bumpy or sloped, and tiny errors add up into drift, a fixed pre-recorded walking motion will fall over. The controller has to read the robot's tilt and speed every 2 ms and react right away.
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Challenge Levels &amp; What Makes Each One Tricky</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:15%">Level</th>
+          <th style="width:45%">What the Robot Must Do</th>
+          <th style="width:40%">Main Thing to Solve</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>L1 · Balance</b></td>
+          <td>Survive a forward push (~4 s) and backward push (~8 s) of 0.4 m/s, then hold the left foot ≥ 3 cm up for 5 s, then the right foot for 5 s.</td>
+          <td>The robot's heels are shorter than its toes, so a backward push tips it easily. Before lifting a foot, we must shift the body's weight smoothly onto the standing foot first.</td>
+        </tr>
+        <tr>
+          <td><b>L2 · Walk</b></td>
+          <td>Walk 3 m at 0.10 m/s within 40 s, stay within 0.3 m sideways drift, take at least 5 real steps per foot (no sliding or hopping), then stop and stand still for 5 s.</td>
+          <td>Lift feet cleanly (~3 cm) so they never drag, correct heading so it walks straight, and slow down smoothly before stopping.</td>
+        </tr>
+        <tr>
+          <td><b>L3 · Steer &amp; Resist</b></td>
+          <td>(a) Walk 2 m, turn 90° left on the spot, walk 1 m, stop within 0.3 m of target; (b) walk 3 m while pushed sideways every 4 s; (c) walk faster (0.25 m/s cmd, 3 m in ≤ 20 s).</td>
+          <td>Turn cleanly in place without drifting off-spot, step wider in the direction of a sideways push to catch balance, and keep steps smooth at higher speed.</td>
+        </tr>
+        <tr>
+          <td><b>L4 · Stretch</b><br><span style="color:var(--muted);font-size:12px">(Any 2 of 3)</span></td>
+          <td>(a) Walk 3 m over 1.5 cm bumps; (b) walk 2 m up a 5° slope; (c) survive big 0.7 m/s pushes while standing (recovery steps allowed).</td>
+          <td>Higher foot lift so toes clear bumps, keeping the upper body upright on a slope, and taking quick recovery steps when a push is too strong to stand still.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>3. Our Control Approach (Simple, Fast &amp; Easy to Tune)</h2>
+    <div class="grid-2" style="margin-bottom:10px">
+      <div>
+        <b>How we plan to build it:</b>
+        <ul>
+          <li><b>Foot-position control instead of guessing angles:</b> We decide where each foot should be in 3D space (forward, sideways, height) and calculate the exact leg joint angles to put it there.</li>
+          <li><b>Active balance with ankles, hips, and arms:</b> When the robot tilts or gets pushed, the ankles and hips push back, and the <b>arms swing for counter-balance</b> (just like humans do).</li>
+          <li><b>Smart stepping under pushes:</b> If the robot gets pushed sideways or hard from behind, it adjusts where the next foot lands to catch itself.</li>
+        </ul>
+      </div>
+      <div>
+        <b>Why this beats training RL from scratch in 24 hours:</b>
+        <ul>
+          <li><b>Fast iteration:</b> Each test runs in seconds, so we can fix a bug and re-test right away instead of waiting hours for training.</li>
+          <li><b>Exact control over every task:</b> Holding one foot up for 5 seconds, turning 90° on the spot, and stopping cleanly are straightforward to build and debug.</li>
+          <li><b>Built-in safety &amp; testing:</b> We cap how fast joints can move, stop safely if the robot tilts too far, and test every level on 10+ random seeds.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step"><b>1. Read State</b>Check body tilt, speed, joint angles, and the current command (speed, turn, or lift foot).</div>
+      <div class="step"><b>2. Pick Mode</b>Decide the current action: Stand, Shift Weight, Lift Foot, Walk, Turn, Recover Step, or Stop.</div>
+      <div class="step"><b>3. Plan Feet</b>Set smooth foot paths (high enough not to drag) and adjust landing spot if pushed.</div>
+      <div class="step"><b>4. Balance &amp; Move</b>Convert foot spots into leg angles, add ankle/arm balance fixes, clamp safe limits, send to motors.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Team Split &amp; Checkpoint Plan</h2>
+    <div class="grid-2">
+      <div>
+        <table>
+          <thead><tr><th>Member</th><th>Main Responsibility</th></tr></thead>
+          <tbody>
+            <tr><td><b>[Name 1]</b></td><td>Test kit setup, robot dimensions/joint directions, foot-to-joint angle math</td></tr>
+            <tr><td><b>[Name 2]</b></td><td>Mode switching (stand/lift/walk/turn/stop) and smooth foot paths</td></tr>
+            <tr><td><b>[Name 3]</b></td><td>Tilt balance, arm counter-swing, push recovery, heading correction</td></tr>
+            <tr><td><b>[Name 4]</b></td><td>Multi-seed testing, height/drift plots, parameter tuning, report &amp; videos</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Time</th><th>Target</th></tr></thead>
+          <tbody>
+            <tr><td><b>Sat 12:00 (P1)</b></td><td>Clear plan, environment ready, team synced</td></tr>
+            <tr><td><b>Sat 14:30 (P2)</b></td><td><b>Level 1 passing live</b> + clear design explanation</td></tr>
+            <tr><td><b>Sat 17:00 (P3)</b></td><td><b>Level 2 passing live</b> + repeatable test plots</td></tr>
+            <tr><td><b>Overnight</b></td><td>Level 3 (a, b, c) + Level 4 (2 of 3), freeze by 06:30</td></tr>
+            <tr><td><b>Sun 08:00+</b></td><td>No-AI change round (P4), final live demo &amp; 4-page report</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
