@@ -41,6 +41,7 @@ class WalkGait:
             dx = -half_x + 2.0 * half_x * prog
             dy = -half_y + 2.0 * half_y * prog
             fyaw = -half_yaw + 2.0 * half_yaw * prog
+            # Wider arch: zero velocity at takeoff/landing, ~2x higher early toe clearance
             lift_z = (
                 self.cfg.walk_step_height * 0.5 * (1.0 - math.cos(2.0 * math.pi * s))
             )

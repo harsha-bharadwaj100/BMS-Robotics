@@ -67,3 +67,25 @@ class ControlConfig:
     kd_arm_roll: float = 0.35
     kp_step_roll: float = 0.14  # Widens outward foot to catch a sideways push
     kd_step_roll: float = 0.03
+
+    # Level 4c: Standing push-recovery stepping (triggers only past L1's 0.4 m/s push)
+    rec_trigger_vx: float = (
+        0.36  # m/s: L1 peaks at 0.344 m/s; L4c (0.7 m/s) triggers immediately
+    )
+    rec_stop_vx: float = 0.22  # Keep taking catch steps until speed drops below this
+    rec_pitch_stop: float = 0.20  # rad: continue stepping if torso pitch remains large
+    rec_step_time: float = 0.22  # Fast lunge step duration (s)
+    rec_square_time: float = 0.28  # Calm square-up step duration (s)
+    rec_lift_height: float = 0.044  # Recovery foot clearance (m)
+    rec_sway_y: float = 0.038  # Lateral shift toward stance foot during lunge
+    rec_max_fwd: float = 0.095  # Max forward lunge (m)
+    rec_max_bwd: float = 0.065  # Max backward lunge (m, inside rear reach limit)
+    rec_stance_back: float = 0.010  # Stance foot yield during recovery step (m)
+    rec_kvx_lean: float = 0.27  # Velocity counter-lean factor (rad per m/s)
+    rec_kp_ankle_pitch: float = 1.20
+    rec_kd_ankle_pitch: float = 0.14
+    rec_kp_hip_pitch: float = 2.00
+    rec_kd_hip_pitch: float = 0.25
+    rec_kp_arm_pitch: float = 5.00
+    rec_kd_arm_pitch: float = 0.60
+    rec_max_joint_vel: float = 30.0  # Emergency step joint rate limit (rad/s)
