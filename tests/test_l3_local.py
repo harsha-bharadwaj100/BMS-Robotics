@@ -11,6 +11,30 @@ from src.config import ControlConfig
 MODEL_PATH = "mujoco_menagerie/robotis_op3/scene.xml"
 
 
+def _sync_viewer(viewer, model, data, torso_id: int, t0: float, dt: float):
+    viewer.cam.lookat[0] = float(data.xpos[torso_id][0])
+    viewer.cam.lookat[1] = float(data.xpos[torso_id][1])
+    viewer.cam.lookat[2] = 0.25
+    viewer.sync()
+    rem = 5 * dt - (time.perf_counter() - t0)
+    if rem > 0:
+        time.sleep(rem)
+
+
+def _hold_viewer(viewer, model, data, ctrl: OP3Controller, cfg: ControlConfig):
+    """Keep OP3 actively standing in the viewer until the user closes the window."""
+    data.xfrc_applied[:] = 0.0
+    torso_id = ctrl.info.body_torso
+    k = 0
+    while viewer.is_running():
+        t0 = time.perf_counter()
+        data.ctrl[:] = ctrl.step(model, data, {"vx": 0.0})
+        mujoco.mj_step(model, data)
+        if k % 5 == 0:
+            _sync_viewer(viewer, model, data, torso_id, t0, cfg.dt)
+        k += 1
+
+
 def _make_sim():
     model = mujoco.MjModel.from_xml_path(MODEL_PATH)
     data = mujoco.MjData(model)
@@ -81,13 +105,12 @@ def run_l3a(view: bool = False) -> bool:
                 path.append([t, x, y, math.degrees(yaw), h])
 
             if viewer is not None and k % 5 == 0:
-                viewer.sync()
-                rem = 5 * cfg.dt - (time.perf_counter() - t0)
-                if rem > 0:
-                    time.sleep(rem)
+                _sync_viewer(viewer, model, data, torso_id, t0, cfg.dt)
 
             if stage == "STOP" and stage_t >= 3.0:
                 break
+        if viewer is not None and viewer.is_running():
+            _hold_viewer(viewer, model, data, ctrl, cfg)
     finally:
         if viewer is not None:
             viewer.close()
@@ -183,16 +206,15 @@ def run_l3b(seed: int = 1, view: bool = False) -> bool:
                 rows.append([t, x, y, h])
 
             if viewer is not None and k % 5 == 0:
-                viewer.sync()
-                rem = 5 * cfg.dt - (time.perf_counter() - t0)
-                if rem > 0:
-                    time.sleep(rem)
+                _sync_viewer(viewer, model, data, torso_id, t0, cfg.dt)
 
             if reached_t is not None or fell:
                 if fell and k > int(2.0 / cfg.dt):
                     break
                 if reached_t is not None:
                     break
+        if viewer is not None and viewer.is_running():
+            _hold_viewer(viewer, model, data, ctrl, cfg)
     finally:
         if viewer is not None:
             viewer.close()
@@ -240,13 +262,12 @@ def run_l3c(view: bool = False) -> bool:
                 break
 
             if viewer is not None and k % 5 == 0:
-                viewer.sync()
-                rem = 5 * cfg.dt - (time.perf_counter() - t0)
-                if rem > 0:
-                    time.sleep(rem)
+                _sync_viewer(viewer, model, data, torso_id, t0, cfg.dt)
 
             if reached_t is not None:
                 break
+        if viewer is not None and viewer.is_running():
+            _hold_viewer(viewer, model, data, ctrl, cfg)
     finally:
         if viewer is not None:
             viewer.close()
