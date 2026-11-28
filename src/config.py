@@ -36,3 +36,19 @@ class ControlConfig:
     # Safety limits (prevents violent motor spikes)
     max_joint_vel: float = 16.0  # rad/s rate limit on actuator targets
     fall_tilt_limit: float = 0.90  # rad (~51 deg) safe-stop threshold
+
+    # Level 2: Walking gait parameters
+    step_time: float = 0.42  # Duration of one step (s) -> ~2.4 steps/s
+    double_support: float = 0.32  # Fraction of each step where both feet touch ground
+    walk_sway_y: float = 0.036  # Sideways weight-shift amplitude during walking (m)
+    walk_step_height: float = (
+        0.026  # Foot lift height during swing (m) -> clears floor cleanly
+    )
+    walk_x_bias: float = -0.008  # Extra forward lean bias while walking (m)
+    walk_stride_gain: float = 1.28  # Scales stride to compensate for tiny ground slip
+    walk_arm_swing: float = 0.35  # Opposite arm swing amplitude (rad)
+    kp_yaw: float = 0.45  # Heading correction gain (keeps drift < 0.3 m)
+    max_yaw_step: float = 0.12  # Max turn angle per step (rad)
+    walk_roll_scale: float = (
+        0.45  # Softens ankle roll PD during walking so it doesn't fight sway
+    )
