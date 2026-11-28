@@ -56,6 +56,8 @@ def run_l1(seed: int = 1, save_outputs: bool = True) -> bool:
 
         data.ctrl[:] = ctrl.step(model, data, cmd)
         mujoco.mj_step(model, data)
+        if k == int(1.0 / cfg.dt):
+            base_lz, base_rz = ctrl.info.get_foot_heights(data)
 
         h = ctrl.info.get_torso_height(data)
         roll, pitch, _ = ctrl.info.get_torso_rpy(data)
