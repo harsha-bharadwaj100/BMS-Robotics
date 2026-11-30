@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Robotis OP3 Walking &amp; Push-Recovery Controller — Technical Report</title>
+<style>
+  @page {
+    size: A4;
+    margin: 10mm 12mm;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 9.4pt/1.38 "Segoe UI", Inter, -apple-system, Roboto, sans-serif;
+    color: #111827;
+    background: #ffffff;
+  }
+  .page {
+    width: 100%;
+    page-break-after: always;
+  }
+  .page:last-child { page-break-after: auto; }
+  header {
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .kicker {
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #1d4ed8;
+  }
+  h1 {
+    font-size: 15pt;
+    margin: 2px 0 0;
+    letter-spacing: -0.02em;
+  }
+  .meta {
+    text-align: right;
+    font-size: 8pt;
+    color: #475569;
+  }
+  h2 {
+    font-size: 10.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #1e3a8a;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 2px;
+    margin: 10px 0 6px;
+  }
+  h3 {
+    font-size: 9.5pt;
+    margin: 7px 0 3px;
+    color: #0f172a;
+  }
+  p { margin: 0 0 5px; }
+  ul { margin: 3px 0 6px; padding-left: 16px; }
+  li { margin: 2px 0; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.3pt;
+    background: #f1f5f9;
+    padding: 0 3px;
+    border-radius: 2px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.3pt;
+    margin: 5px 0 8px;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 3.5px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f8fafc;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .box {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 7px 9px;
+    background: #f8fafc;
+  }
+  .badge-pass {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 7.8pt;
+  }
+  .badge-fail {
+    display: inline-block;
+    background: #fee2e2;
+    color: #991b1b;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 7.8pt;
+  }
+  .fig {
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 4px;
+    background: #fff;
+    text-align: center;
+  }
+  .fig img {
+    width: 100%;
+    height: auto;
+    max-height: 74mm;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+  }
+  .fig .cap {
+    font-size: 7.6pt;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .callout {
+    border-left: 3px solid #1d4ed8;
+    background: #eff6ff;
+    padding: 6px 9px;
+    margin: 6px 0;
+    font-size: 8.8pt;
+  }
+  .warn {
+    border-left: 3px solid #b91c1c;
+    background: #fef2f2;
+    padding: 6px 9px;
+    margin: 6px 0;
+    font-size: 8.8pt;
+  }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: OVERVIEW & CONTROL ARCHITECTURE -->
+<div class="page">
+  <header>
+    <div>
+      <div class="kicker">Neurotech &amp; Robotics Hackathon 2026 · Track 2 (Humanoid)</div>
+      <h1>Robotis OP3 Walking &amp; Push-Recovery Controller</h1>
+    </div>
+    <div class="meta">
+      <strong>Team:</strong> Agent Tech<br>
+      <strong>Simulator:</strong> MuJoCo 4.0.1 (500 Hz)<br>
+      <strong>Robot:</strong> OP3 (3.15 kg, 20 DOF)
+    </div>
+  </header>
+
+  <h2>1. System Overview &amp; Design Rationale</h2>
+  <p>
+    We built a closed-loop <strong>500 Hz (dt = 2 ms) modular model-based controller</strong> in Python/NumPy for the Robotis OP3 using strictly its 20 position-controlled joint actuators (no XML edits, external forces, or pre-trained policies). At OP3's crouched standing CoM height (<code>z_c ≈ 0.25 m</code>), the Linear Inverted Pendulum natural frequency is <code>ω = √(g/z_c) ≈ 6.26 rad/s</code>: a <code>0.4 m/s</code> push shifts the Instantaneous Capture Point (ICP) by <code>~6.4 cm</code> (exceeding the short rear heel), and a <code>0.7 m/s</code> push shifts it by <code>~11.2 cm</code> (requiring rapid stepping). A modular analytical controller provides deterministic sub-millisecond inference, exact compliance with discrete state tasks (5 s single-foot holds, 90° spot-turns, clean 5 s stop), and transparent parameters in <code>src/config.py</code>.
+  </p>
+
+  <h2>2. Control Architecture Diagram (500 Hz Loop)</h2>
+  <div class="box" style="padding: 6px 8px; background: #ffffff;">
+    <svg viewBox="0 0 760 250" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: Segoe UI, sans-serif;">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+        </marker>
+      </defs>
+      <!-- Top Row: Inputs -->
+      <rect x="10" y="10" width="220" height="42" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/>
+      <text x="120" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">MuJoCo State (OP3ModelInfo)</text>
+      <text x="120" y="42" text-anchor="middle" font-size="8.5" fill="#334155">Torso RPY, angvel (wx, wy), body vel (vx, vy)</text>
+
+      <rect x="260" y="10" width="210" height="42" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/>
+      <text x="365" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">High-Level Command (cmd)</text>
+      <text x="365" y="42" text-anchor="middle" font-size="8.5" fill="#334155">vx, vy, yaw_rate, lift_foot ('left'|'right'|None)</text>
+
+      <rect x="500" y="10" width="250" height="42" rx="5" fill="#f8fafc" stroke="#475569" stroke-width="1.4"/>
+      <text x="625" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">Central Config (ControlConfig)</text>
+      <text x="625" y="42" text-anchor="middle" font-size="8.5" fill="#334155">All gains, heights, cadence &amp; limits (src/config.py)</text>
+
+      <!-- Arrows down to Mode Router -->
+      <line x1="120" y1="52" x2="120" y2="75" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+      <line x1="365" y1="52" x2="365" y2="75" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+
+      <!-- Mode Router / Three Modes -->
+      <rect x="10" y="78" width="235" height="58" rx="5" fill="#f0fdf4" stroke="#15803d" stroke-width="1.4"/>
+      <text x="127" y="94" text-anchor="middle" font-size="9.5" font-weight="700" fill="#166534">Mode A: Stand / L1 Lift</text>
+      <text x="127" y="108" text-anchor="middle" font-size="8.2" fill="#334155">Smooth CoM shift_y (0.056 m) over stance</text>
+      <text x="127" y="121" text-anchor="middle" font-size="8.2" fill="#334155">before raising foot to 0.045 m</text>
+
+      <rect x="260" y="78" width="245" height="58" rx="5" fill="#f0fdf4" stroke="#15803d" stroke-width="1.4"/>
+      <text x="382" y="94" text-anchor="middle" font-size="9.5" font-weight="700" fill="#166534">Mode B: Walk / Turn (WalkGait)</text>
+      <text x="382" y="108" text-anchor="middle" font-size="8.2" fill="#334155">Phase gait, double support (0.25), sway_y,</text>
+      <text x="382" y="121" text-anchor="middle" font-size="8.2" fill="#334155">heading yaw-lock, fast cadence + catch_dy</text>
+
+      <rect x="520" y="78" width="230" height="58" rx="5" fill="#fefce8" stroke="#a16207" stroke-width="1.4"/>
+      <text x="635" y="94" text-anchor="middle" font-size="9.5" font-weight="700" fill="#854d0e">Mode C: L4c Recovery Step</text>
+      <text x="635" y="108" text-anchor="middle" font-size="8.2" fill="#334155">Triggers when standing &amp; |vx| &gt; 0.36 m/s;</text>
+      <text x="635" y="121" text-anchor="middle" font-size="8.2" fill="#334155">0.22 s lunge steps + velocity counter-lean</text>
+
+      <!-- Converge to IK -->
+      <line x1="127" y1="136" x2="250" y2="156" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+      <line x1="382" y1="136" x2="382" y2="156" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+      <line x1="635" y1="136" x2="515" y2="156" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+
+      <!-- IK Box -->
+      <rect x="90" y="158" width="580" height="36" rx="5" fill="#eef2ff" stroke="#4338ca" stroke-width="1.4"/>
+      <text x="380" y="173" text-anchor="middle" font-size="10" font-weight="700" fill="#312e81">Analytical 6-DOF Leg IK (solve_leg_ik, 0.00 mm FK Error)</text>
+      <text x="380" y="186" text-anchor="middle" font-size="8.3" fill="#334155">Pelvis-frame targets (lx,ly,lz,lyaw) &amp; (rx,ry,rz,ryaw) → 12 leg joint angles using verified DEFAULT_LEG_SIGNS</text>
+
+      <line x1="380" y1="194" x2="380" y2="207" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+
+      <!-- Stabilizer + Safety Output -->
+      <rect x="40" y="209" width="330" height="36" rx="5" fill="#fff1f2" stroke="#be123c" stroke-width="1.4"/>
+      <text x="205" y="224" text-anchor="middle" font-size="9.5" font-weight="700" fill="#881337">Whole-Body IMU Stabilizer (Stance + Arms)</text>
+      <text x="205" y="237" text-anchor="middle" font-size="8" fill="#334155">Ankle &amp; hip pitch/roll PD + deadbanded push gains + arm swing</text>
+
+      <line x1="370" y1="227" x2="405" y2="227" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+
+      <rect x="408" y="209" width="312" height="36" rx="5" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.4"/>
+      <text x="564" y="224" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f172a">Safety Clamping &amp; 20 Actuators</text>
+      <text x="564" y="237" text-anchor="middle" font-size="8" fill="#334155">ctrlrange clip + rate-limit (16 rad/s; 30 rad/s in L4c) → mj_step</text>
+    </svg>
+  </div>
+
+  <h3>Key Architectural Choices</h3>
+  <ul>
+    <li><strong>Measured Geometry &amp; Exact Sign Verification:</strong> <code>OP3ModelInfo</code> reads link lengths directly from MJCF (<code>l_thigh = 0.1101 m</code>, <code>l_shin = 0.1100 m</code>, <code>hip_y = 0.0540 m</code>) and handles OP3's <code>*_act</code> actuator suffix and asymmetric L/R joint axes.</li>
+    <li><strong>Swing-Only Balance Gating:</strong> Ankle and hip feedback acts only when a leg is loaded (<code>cur_lift &lt; 0.005 m</code>) so stance torques do not fight swing-foot clearance.</li>
+    <li><strong>In-Place Turning &amp; Heading Lock (L3a):</strong> When <code>yaw_rate != 0</code>, forward lean bias (<code>x_bias_scale</code>) ramps to zero and <code>target_yaw</code> tracks live yaw; once turning ends, heading lock engages automatically to eliminate drift.</li>
+  </ul>
+</div>
+
+<!-- PAGE 2: KEY PARAMETERS & TUNING PROCESS -->
+<div class="page">
+  <h2>3. Key Parameters &amp; Systematic Tuning Process</h2>
+  <p>
+    All tunable parameters live in <code>ControlConfig</code> (<code>src/config.py</code>). Rather than blind search, each parameter was tuned iteratively against physical failure modes observed in telemetry plots and MuJoCo viewer traces:
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Parameter</th>
+        <th style="width: 14%;">Final Value</th>
+        <th style="width: 12%;">Level</th>
+        <th style="width: 50%;">Physical Role &amp; How It Was Tuned</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>stand_height</code><br><code>foot_x_offset</code></td>
+        <td><code>0.195 m</code><br><code>-0.016 m</code></td>
+        <td>All</td>
+        <td>OP3's feet have shorter heels than toes; crouching to <code>0.195 m</code> avoids knee singularity while shifting feet <code>-1.6 cm</code> moves the CoM slightly forward off the heels, fixing L1 backward-push falls.</td>
+      </tr>
+      <tr>
+        <td><code>shift_y</code> / <code>lift_height</code></td>
+        <td><code>0.056 / 0.045 m</code></td>
+        <td>L1</td>
+        <td>Shifting pelvis <code>5.6 cm</code> laterally over the stance ankle (matched to <code>hip_y = 0.054 m</code>) before lifting yields a <code>~3.5 cm</code> physical clearance without tipping during 5 s holds.</td>
+      </tr>
+      <tr>
+        <td><code>step_time</code> / <code>double_support</code></td>
+        <td><code>0.42 s / 0.25</code></td>
+        <td>L2–L4b</td>
+        <td><code>0.25</code> double-support overlap prevents flight phase (<code>max_air = 0 ms</code>) while preserving enough swing duration for clean stepping without shuffling.</td>
+      </tr>
+      <tr>
+        <td><code>walk_step_height</code><br><code>walk_sway_y</code><br><code>walk_roll_scale</code></td>
+        <td><code>0.035 m</code><br><code>0.032 m</code><br><code>0.80</code></td>
+        <td>L2, L3, L4b</td>
+        <td><code>0.026 m</code> caused toe scuffing (`L:1/R:5` steps, `0.102 m/s` L3c). Raising lift to <code>0.035 m</code> restored <code>34/33</code> clean steps; stiffening <code>walk_roll_scale</code> (`0.45 → 0.80`) with <code>0.032 m</code> sway cut L2 drift to <code>0.037 m</code> and prevented roll collapse on L3b pushes.</td>
+      </tr>
+      <tr>
+        <td><code>fast_step_time</code><br><code>max_half_stride_x</code></td>
+        <td><code>0.39 s</code><br><code>0.052 m</code></td>
+        <td>L3c</td>
+        <td>Only active for <code>vx &gt; 0.10 m/s</code> (zero impact on L2/L3a/L3b). Grid sweep over 10 settle phases showed <code>0.053 m</code> nears knee extension limits while <code>0.052 m</code> @ <code>0.39 s</code> hits <code>0.239 m/s</code> reliably across all start phases.</td>
+      </tr>
+      <tr>
+        <td><code>roll_deadband</code> / <code>wx_deadband</code><br><code>kp_ank/hip/arm_roll</code><br><code>kp_step_roll</code></td>
+        <td><code>0.09 / 0.75</code><br><code>0.60 / 0.50 / 1.80</code><br><code>0.14</code></td>
+        <td>L3b</td>
+        <td>Normal walking reaches <code>~7–8°</code> roll; raising deadbands to <code>0.09 rad (5.2°)</code> / <code>0.75 rad/s</code> stopped push-catch chatter during L2, while moderating arm/hip gains eliminated rebound overshoot (boosting L3b from <code>1/3</code> to <code>30/30</code> seeds).</td>
+      </tr>
+      <tr>
+        <td><code>rec_trigger_vx</code><br><code>rec_kvx_lean</code><br><code>rec_max_fwd / bwd</code><br><code>rec_sway_y / step_time</code></td>
+        <td><code>0.36 m/s</code><br><code>0.27 rad/(m/s)</code><br><code>0.095 / 0.065 m</code><br><code>0.038 m / 0.22 s</code></td>
+        <td>L4c</td>
+        <td><code>0.36 m/s</code> sits strictly above L1's measured <code>0.344 m/s</code> peak so L1 stays untouched. Velocity counter-lean (`pitch + 0.27*vx`), fast lateral weight shift (`sin^0.5`), and full stance roll stiffness stabilize <code>0.7 m/s</code> fwd/bwd pushes across <code>20/20</code> seeds.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Iteration Highlights &amp; Root-Cause Fixes</h2>
+  <div class="grid-2">
+    <div class="box">
+      <h3>Key Breakthroughs</h3>
+      <ul>
+        <li><strong>Actuator Lookup &amp; Spawn Settle:</strong> OP3 actuators end in <code>_act</code> and the robot spawns <code>~2.1 cm</code> above the floor, so ground baselines must be sampled after settling (<code>t ≈ 0.9–1.0 s</code>).</li>
+        <li><strong>L3b Roll-Resonance Fix:</strong> Tightening deadbands past normal gait sway and keeping stance roll stiff (`walk_roll_scale = 0.80`) turned a <code>5/10</code> sideways push pass rate into <code>30/30</code> without changing code.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>L4c Recovery Breakthrough</h3>
+      <ul>
+        <li>Initial L4c stepping failed at <code>+0.67 s</code> because `sin(pi*s)` sway started too slowly (the swing foot never cleared the floor) and `max_joint_vel = 16 rad/s` lagged during <code>0.22 s</code> lunges.</li>
+        <li>Fast `sin^0.5` sway + `sin^0.6` lift + velocity counter-lean (`rec_kvx_lean = 0.27`) + `30 rad/s` emergency rate limit achieved <code>20/20</code> L4c passes.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3: RESULTS FOR EACH LEVEL -->
+<div class="page">
+  <h2>5. Per-Level Verification Results</h2>
+  <p>
+    All tests run at <code>dt = 0.002 s</code> in our local MuJoCo test harnesses (<code>tests/test_l1_local.py</code>–<code>test_l4_local.py</code>) plus additional multi-seed stress sweeps checking both torso height (<code>&gt;= 0.196 m</code>) and non-foot ground contacts.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 17%;">Level / Test</th>
+        <th style="width: 13%;">Status</th>
+        <th style="width: 24%;">Official Pass Criterion</th>
+        <th style="width: 46%;">Measured Results &amp; Multi-Seed Reliability</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>L1 — Balance</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>Survive <code>0.4 m/s</code> fwd/bwd pushes; hold L/R foot <code>&gt;= 3 cm</code> for <code>5 s</code> each.</td>
+        <td><strong>3/3 seeds passed</strong> (<code>fell=False</code>, <code>L_hold = 7.05 s</code>, <code>R_hold = 7.05 s</code>, peak clearance <code>~3.5 cm</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>L2 — Walk</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>At <code>0.10 m/s</code>: <code>3 m</code> in <code>&lt;= 40 s</code>, drift <code>&lt;= 0.3 m</code>, <code>&gt;= 5</code> steps/ft, no hop/slide, <code>5 s</code> stop.</td>
+        <td><strong>3/3 seeds passed:</strong> <code>3.03 m</code> in <code>28.3 s</code>, max drift <code>0.037 m</code>, <code>L:34 / R:33</code> clean steps, <code>hopped=False</code> (<code>max_air = 0 ms</code>), median stance slip <code>0.006 m/s</code>, steady <code>5 s</code> stop.</td>
+      </tr>
+      <tr>
+        <td><strong>L3a — Course</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td><code>2 m</code> fwd → <code>90°</code> L spot-turn → <code>1 m</code> fwd → stop in <code>&lt;= 90 s</code>, err <code>&lt;= 0.3 m</code>.</td>
+        <td><strong>Passed:</strong> ends at <code>(2.12, 1.02)</code>, target error <code>0.122 m</code> in <code>37.4 s</code>, <code>fell=False</code>, zero non-foot contact.</td>
+      </tr>
+      <tr>
+        <td><strong>L3b — SidePush</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>Walk <code>3 m</code> in <code>&lt;= 60 s</code> under <code>0.2 m/s</code> side push every <code>4 s</code>.</td>
+        <td><strong>3/3 seeds passed</strong> in suite (<code>22.7 s, 23.1 s, 25.1 s</code>); <strong>30/30 random seeds passed</strong> (<code>22.7–28.3 s</code>, zero non-foot contact).</td>
+      </tr>
+      <tr>
+        <td><strong>L3c — FastWalk</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>At <code>0.25 m/s</code>: <code>3 m</code> in <code>&lt;= 20 s</code> (<code>avg &gt;= 0.15 m/s</code>).</td>
+        <td><strong>Passed:</strong> <code>3.00 m</code> in <code>12.6 s</code> (<code>avg = 0.239 m/s</code>), <code>fell=False</code>; verified <code>10/10</code> across start settle phases (<code>12.57–14.04 s</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>L4a — Rough</strong></td>
+        <td><span class="badge-fail">FAILED</span></td>
+        <td><code>3 m</code> over bumps up to <code>1.5 cm</code> in <code>&lt;= 60 s</code>.</td>
+        <td><code>0/3</code> seeds (<code>x = 1.41 m, 0.52 m, 0.37 m</code>, <code>fell=True</code>). See Section 6 for root-cause analysis.</td>
+      </tr>
+      <tr>
+        <td><strong>L4b — 5° Slope</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>Walk <code>2 m</code> up a <code>5°</code> slope in <code>&lt;= 60 s</code>.</td>
+        <td><strong>Passed:</strong> <code>slope_dist = 2.00 m</code> in <code>25.8 s</code>, <code>fell=False</code>, steady <code>~0.25–0.26 m</code> height above ramp.</td>
+      </tr>
+      <tr>
+        <td><strong>L4c — 0.7 m/s Push</strong></td>
+        <td><span class="badge-pass">PASSED</span></td>
+        <td>Standing <code>0.7 m/s</code> fwd &amp; bwd pushes (steps allowed).</td>
+        <td><strong>3/3 seeds passed</strong> in suite (<code>fell=False</code>); <strong>20/20 random seeds passed</strong> with non-foot floor contact check.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Overall Challenge Status:</strong> Levels <strong>L1, L2, L3 (a, b, c), and L4 (2 of 3: L4b + L4c)</strong> all pass in local verification. <em>Pending step:</em> verifying against the organizers' clean official test kit once provided.
+  </div>
+
+  <div class="grid-2" style="margin-top: 6px;">
+    <div class="fig">
+      <img src="results/plots/l1_seed_1.png" alt="L1 Telemetry">
+      <div class="cap"><strong>Fig 1 (L1 Seed 1):</strong> Survives 0.4 m/s pushes (4 s, 8 s) and holds L/R feet &gt;3 cm for 5 s each.</div>
+    </div>
+    <div class="fig">
+      <img src="results/plots/l2_seed_1.png" alt="L2 Telemetry">
+      <div class="cap"><strong>Fig 2 (L2 Seed 1):</strong> Linear 3.03 m walk in 28.3 s, 0.037 m drift, 0 ms air time, flat 5 s stop.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 4: PLOTS & WHAT STILL FAILS AND WHY -->
+<div class="page">
+  <div class="grid-2" style="margin-bottom: 8px;">
+    <div class="fig">
+      <img src="results/plots/l3a_course.png" alt="L3a Course">
+      <div class="cap"><strong>Fig 3 (L3a):</strong> 2 m fwd → 90° left spot-turn → 1 m fwd, stopping 0.12 m from (2.0, 1.0).</div>
+    </div>
+    <div class="fig">
+      <img src="results/plots/l4b_slope.png" alt="L4b Slope">
+      <div class="cap"><strong>Fig 4 (L4b):</strong> Smooth 2.00 m climb up 5° incline in 25.8 s with constant relative height.</div>
+    </div>
+  </div>
+
+  <h2>6. What Still Fails and Why</h2>
+
+  <div class="warn">
+    <strong>1. Level 4a (Rough Ground with 1.5 cm Bumps) — Currently Fails (<code>0/3</code> seeds):</strong><br>
+    In <code>tests/test_l4_local.py</code>, 95 sharp box obstacles (up to <code>1.5 cm</code> tall, some overlapping) trip OP3 at <code>x = 0.37–1.41 m</code>. Three physical mechanisms cause this failure:
+    <ul>
+      <li><strong>Insufficient effective foot clearance over vertical bump steps:</strong> Commanding <code>walk_step_height = 0.035 m</code> yields <code>~1.8 cm</code> actual sole lift on flat ground (due to stance knee/ankle compliance and <code>kp = 21.1</code> actuator lag). On <code>1.5 cm</code> sharp box steps—especially when the torso pitches slightly forward or backward—the swing toe stubs against vertical bump faces.</li>
+      <li><strong>Stiff ankle roll leverage on uneven landings:</strong> Our L3b-tuned <code>walk_roll_scale = 0.80</code> keeps the stance ankle stiff to resist lateral pushes. On a bump edge, that same stiffness forces the foot sole flat to the tilted obstacle surface, levering the pelvis sideways into large roll angles (up to <code>60–80°</code>).</li>
+      <li><strong>Design trade-off:</strong> Raising <code>walk_step_height</code> to <code>0.036 m</code> and softening <code>walk_roll_scale</code> to <code>0.65</code> passed <code>2/3</code> L4a seeds in isolation, but dropped L3b sideways-push reliability from <code>10/10</code> to <code>3/10</code>. Because Level 4 requires <em>any two of three</em> and L4b + L4c already pass cleanly, we preserved L3b reliability rather than compromising Level 3.</li>
+    </ul>
+  </div>
+
+  <h2>7. Additional Gaps, Limitations &amp; Safety Notes</h2>
+  <ul>
+    <li><strong>Official Clean Test Kit Verification Pending:</strong> All passes above are measured on our local harnesses (<code>tests/test_l1_local.py</code>–<code>test_l4_local.py</code>) built from the printed problem specification. The official grading script (and official rough/slope XML scenes) has not yet been run; minor interface adaptation or push-schedule checks may be needed once integrated.</li>
+    <li><strong>Unused Safe-Stop Threshold &amp; Terrain Adaptation:</strong> <code>fall_tilt_limit = 0.90 rad</code> is declared in <code>src/config.py</code> as a safety constant, and <code>L3b</code> sideways pushes in seed 3 can still accumulate <code>~0.45 m</code> lateral displacement over 6 pushes (L3b has no drift cap, unlike L2's <code>0.30 m</code> limit).</li>
+    <li><strong>Why Terrain Failure Happens Without Force Sensing:</strong> OP3 has no foot sole pressure/contact sensors in our controller (`OP3Controller` uses only torso IMU, root velocity estimate, and joint position commands). Without early-touchdown detection or compliant terrain-adaptive stance leveling (`kp_level_roll`), blind trajectory tracking assumes constant floor height <code>z = 0</code>.</li>
+  </ul>
+
+  <h2>8. Future Fixes (If Extending Beyond Hackathon Freeze)</h2>
+  <div class="box">
+    <ul>
+      <li><strong>Pass L4a cleanly without hurting L3b:</strong> Add a terrain-mode or IMU-impact trigger that temporarily raises swing clearance (<code>0.042 m</code>) and lowers stance ankle stiffness only when pitch/roll roughness spikes occur, while keeping nominal L2/L3 stiffness on flat ground.</li>
+      <li><strong>Active safe-stop crouch:</strong> Clamp motors to a compliant crouched hold when <code>max(|roll|, |pitch|) &gt; fall_tilt_limit</code> to protect hardware after an unrecoverable fall.</li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>
